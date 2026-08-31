@@ -1,0 +1,34 @@
+{
+  "name": "peder-stok-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build:packages && concurrently -n api,mobile -c cyan,green \"npm:dev:api\" \"npm:dev:mobile\"",
+    "dev:api": "npm run dev --workspace @peder/api",
+    "dev:mobile": "npm run dev --workspace @peder/mobile",
+    "build:packages": "npm run build --workspace @peder/contracts && npm run build --workspace @peder/domain && npm run build --workspace @peder/database",
+    "build": "npm run build:packages && npm run build --workspace @peder/api",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run build:packages && vitest run",
+    "test:watch": "vitest",
+    "db:migrate": "npm run build:packages && npm run migrate --workspace @peder/database",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.3.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^10.9.1",
+    "tsx": "^4.20.5",
+    "tsup": "^8.5.0",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.68.0",
+    "vitest": "^4.1.11"
+  }
+}

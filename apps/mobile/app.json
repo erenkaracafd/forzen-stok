@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Peder Stok",
+    "slug": "peder-stok",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android", "web"],
+    "plugins": ["expo-sqlite"],
+    "android": { "package": "com.pederstok.mobile" },
+    "ios": { "bundleIdentifier": "com.pederstok.mobile" }
+  }
+}

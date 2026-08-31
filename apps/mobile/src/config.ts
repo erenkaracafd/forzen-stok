@@ -1,0 +1,4 @@
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const DEV_ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
+export const DEV_USER_ID = '00000000-0000-4000-8000-000000000002';
+
