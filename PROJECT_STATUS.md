@@ -4,7 +4,7 @@
 
 **Phase 1 — Foundation and Domain Model: complete**
 
-Phase 2 has not started.
+**Phase 2 has NOT started.**
 
 ## Completed
 
@@ -18,6 +18,11 @@ Phase 2 has not started.
 - Duplicate constraints for PDF hash and reliable supplier/invoice-number combinations
 - Repository isolation, search, migration idempotency, and API tests
 - Architecture and run documentation
+- Nullable invoice extraction/review fields with strict confirmation contracts and database guards
+- Turkish UI string layer with correct Turkish characters and `tr-TR` locale conventions
+- Race-free, retryable mobile SQLite initialization gate with initialization UI
+- GitHub Actions CI for pushes and pull requests to `main`
+- Initialization concurrency/retry and invoice review/confirmation boundary tests
 
 ## Pending
 
@@ -37,6 +42,7 @@ Phase 2 has not started.
 - Decimal values are safely stored as strings, but arithmetic/rounding policy belongs in Phase 2 domain services.
 - Real supplier PDF samples are not yet available, so parser and discount/VAT behavior remain intentionally unimplemented.
 - `npm audit --omit=dev` reports 10 moderate advisories in Expo CLI/config transitive tooling; npm's proposed automatic fix is an unsafe downgrade to Expo 46, so these remain tracked pending upstream Expo updates.
+- Database triggers enforce required field presence for confirmed invoice lines, while complete decimal/business-rule enforcement remains the responsibility of the future transactional Phase 3 confirmation service using the strict shared schema.
 
 ## Recommended next tasks (Phase 2)
 

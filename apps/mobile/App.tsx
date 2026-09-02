@@ -21,6 +21,7 @@ import {
   searchCachedProducts,
   searchCachedSuppliers
 } from './src/localStore';
+import { strings, USER_LOCALE } from './src/i18n';
 
 type Section = 'products' | 'suppliers';
 type Result = Product | Supplier;
@@ -34,9 +35,23 @@ export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [initializing, setInitializing] = useState(true);
+  const [initializationFailed, setInitializationFailed] = useState(false);
+
+  const prepareLocalDatabase = async (): Promise<void> => {
+    setInitializing(true);
+    setInitializationFailed(false);
+    try {
+      await initializeLocalDatabase();
+    } catch {
+      setInitializationFailed(true);
+    } finally {
+      setInitializing(false);
+    }
+  };
 
   useEffect(() => {
-    void initializeLocalDatabase();
+    void prepareLocalDatabase();
   }, []);
 
   const runSearch = async (): Promise<void> => {
@@ -45,12 +60,21 @@ export default function App() {
       const data = section === 'products' ? await searchProducts(query) : await searchSuppliers(query);
       setResults(data);
       setOffline(false);
-      if (section === 'products') await cacheProducts(data as Product[]);
-      else await cacheSuppliers(data as Supplier[]);
+      try {
+        if (section === 'products') await cacheProducts(data as Product[]);
+        else await cacheSuppliers(data as Supplier[]);
+      } catch {
+        Alert.alert(strings.cacheFailedTitle, strings.cacheFailedMessage);
+      }
     } catch {
-      const cached = section === 'products' ? await searchCachedProducts(query) : await searchCachedSuppliers(query);
-      setResults(cached);
-      setOffline(true);
+      try {
+        const cached = section === 'products' ? await searchCachedProducts(query) : await searchCachedSuppliers(query);
+        setResults(cached);
+        setOffline(true);
+      } catch {
+        setResults([]);
+        Alert.alert(strings.searchFailedTitle, strings.searchFailedMessage);
+      }
     } finally {
       setLoading(false);
     }
@@ -71,7 +95,7 @@ export default function App() {
       setCode('');
       await runSearch();
     } catch {
-      Alert.alert('Kaydedilemedi', 'API baglantisini kontrol edip tekrar deneyin.');
+      Alert.alert(strings.saveFailedTitle, strings.saveFailedMessage);
     }
   };
 
@@ -82,68 +106,95 @@ export default function App() {
     setOffline(false);
   };
 
+  if (initializing) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
+        <View style={styles.centeredState}>
+          <ActivityIndicator color="#18594a" />
+          <Text style={styles.stateMessage}>{strings.initializing}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (initializationFailed) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
+        <View style={styles.centeredState}>
+          <Text style={styles.stateTitle}>{strings.initializationFailedTitle}</Text>
+          <Text style={styles.stateMessage}>{strings.initializationFailedMessage}</Text>
+          <Pressable style={styles.retryButton} onPress={() => void prepareLocalDatabase()}>
+            <Text style={styles.retryButtonText}>{strings.retry}</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
       <View style={styles.container}>
-        <Text style={styles.eyebrow}>PEDER STOK</Text>
-        <Text style={styles.title}>Alis hafizaniz</Text>
-        <Text style={styles.subtitle}>Urunu acin, son alis fiyatini hemen gorun.</Text>
+        <Text style={styles.eyebrow}>{strings.appName.toLocaleUpperCase(USER_LOCALE)}</Text>
+        <Text style={styles.title}>{strings.title}</Text>
+        <Text style={styles.subtitle}>{strings.subtitle}</Text>
 
         <View style={styles.tabs}>
-          <Tab label="Urunler" active={section === 'products'} onPress={() => changeSection('products')} />
-          <Tab label="Tedarikciler" active={section === 'suppliers'} onPress={() => changeSection('suppliers')} />
+          <Tab label={strings.products} active={section === 'products'} onPress={() => changeSection('products')} />
+          <Tab label={strings.suppliers} active={section === 'suppliers'} onPress={() => changeSection('suppliers')} />
         </View>
 
         <View style={styles.searchRow}>
           <TextInput
-            accessibilityLabel="Arama"
+            accessibilityLabel={strings.searchAccessibilityLabel}
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => void runSearch()}
-            placeholder={section === 'products' ? 'Urun adi veya kodu ara' : 'Tedarikci ara'}
+            placeholder={section === 'products' ? strings.productSearchPlaceholder : strings.supplierSearchPlaceholder}
             style={styles.searchInput}
             returnKeyType="search"
           />
           <Pressable style={styles.searchButton} onPress={() => void runSearch()}>
-            <Text style={styles.searchButtonText}>Ara</Text>
+            <Text style={styles.searchButtonText}>{strings.search}</Text>
           </Pressable>
         </View>
 
-        {offline && <Text style={styles.offline}>Cevrimdisi: telefondaki son veriler gosteriliyor.</Text>}
+        {offline && <Text style={styles.offline}>{strings.offlineNotice}</Text>}
         {loading ? <ActivityIndicator style={styles.loader} color="#18594a" /> : (
           <FlatList
             data={results}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
-            ListEmptyComponent={<Text style={styles.empty}>Arama yapin veya ilk kaydinizi ekleyin.</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>{strings.emptyResults}</Text>}
             renderItem={({ item }) => (
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>{item.name}</Text>
-                <Text style={styles.cardMeta}>{'primaryCode' in item ? item.primaryCode ?? 'Kod yok' : item.taxNumber ?? 'Vergi no yok'}</Text>
+                <Text style={styles.cardMeta}>{'primaryCode' in item ? item.primaryCode ?? strings.noProductCode : item.taxNumber ?? strings.noTaxNumber}</Text>
               </View>
             )}
           />
         )}
 
         <Pressable style={styles.addButton} onPress={() => setModalVisible(true)}>
-          <Text style={styles.addButtonText}>+ {section === 'products' ? 'Urun ekle' : 'Tedarikci ekle'}</Text>
+          <Text style={styles.addButtonText}>+ {section === 'products' ? strings.addProduct : strings.addSupplier}</Text>
         </Pressable>
       </View>
 
       <Modal transparent animationType="slide" visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{section === 'products' ? 'Yeni urun' : 'Yeni tedarikci'}</Text>
-            <TextInput value={name} onChangeText={setName} placeholder="Ad" style={styles.modalInput} autoFocus />
+            <Text style={styles.modalTitle}>{section === 'products' ? strings.newProduct : strings.newSupplier}</Text>
+            <TextInput value={name} onChangeText={setName} placeholder={strings.namePlaceholder} style={styles.modalInput} autoFocus />
             <TextInput
               value={code}
               onChangeText={setCode}
-              placeholder={section === 'products' ? 'Urun kodu (istege bagli)' : 'Vergi no (istege bagli)'}
+              placeholder={section === 'products' ? strings.productCodeOptional : strings.taxNumberOptional}
               style={styles.modalInput}
             />
-            <Pressable style={styles.saveButton} onPress={() => void save()}><Text style={styles.saveButtonText}>Kaydet</Text></Pressable>
-            <Pressable style={styles.cancelButton} onPress={() => setModalVisible(false)}><Text>Vazgec</Text></Pressable>
+            <Pressable style={styles.saveButton} onPress={() => void save()}><Text style={styles.saveButtonText}>{strings.save}</Text></Pressable>
+            <Pressable style={styles.cancelButton} onPress={() => setModalVisible(false)}><Text>{strings.cancel}</Text></Pressable>
           </View>
         </View>
       </Modal>
@@ -161,6 +212,11 @@ function Tab({ label, active, onPress }: { label: string; active: boolean; onPre
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#f4f2e9' },
+  centeredState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  stateTitle: { color: '#173f36', fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  stateMessage: { color: '#53645f', fontSize: 16, marginTop: 10, textAlign: 'center' },
+  retryButton: { backgroundColor: '#18594a', borderRadius: 13, marginTop: 20, paddingHorizontal: 24, paddingVertical: 14 },
+  retryButtonText: { color: '#fff', fontWeight: '800' },
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 24 },
   eyebrow: { color: '#a14b2b', fontWeight: '800', letterSpacing: 2, fontSize: 12 },
   title: { color: '#173f36', fontSize: 34, fontWeight: '800', marginTop: 6 },

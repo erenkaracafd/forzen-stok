@@ -92,12 +92,12 @@ CREATE TABLE invoice_items (
   invoice_id TEXT NOT NULL,
   supplier_product_id TEXT,
   raw_product_code TEXT,
-  raw_product_name TEXT NOT NULL,
-  quantity TEXT NOT NULL,
+  raw_product_name TEXT,
+  quantity TEXT,
   unit TEXT,
   gross_unit_price TEXT,
-  unit_price TEXT NOT NULL,
-  currency TEXT NOT NULL CHECK (currency IN ('TRY', 'EUR', 'USD')),
+  unit_price TEXT,
+  currency TEXT CHECK (currency IN ('TRY', 'EUR', 'USD')),
   discount_json TEXT,
   vat_json TEXT,
   net_unit_cost TEXT,
@@ -113,6 +113,61 @@ CREATE TABLE invoice_items (
   FOREIGN KEY (account_id, supplier_product_id) REFERENCES supplier_products(account_id, id)
 );
 CREATE INDEX invoice_items_invoice_idx ON invoice_items(account_id, invoice_id);
+
+-- Review rows deliberately allow missing parser output. Moving an invoice to
+-- confirmed is the trust boundary: every required business value must exist.
+CREATE TRIGGER invoices_confirm_requires_items
+BEFORE UPDATE OF status ON invoices
+WHEN NEW.status = 'confirmed' AND OLD.status != 'confirmed'
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM invoice_items
+    WHERE account_id = NEW.account_id AND invoice_id = NEW.id
+  ) THEN RAISE(ABORT, 'confirmed invoice requires at least one item') END;
+
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM invoice_items
+    WHERE account_id = NEW.account_id AND invoice_id = NEW.id
+      AND (
+        raw_product_name IS NULL OR trim(raw_product_name) = '' OR
+        quantity IS NULL OR trim(quantity) = '' OR
+        unit_price IS NULL OR trim(unit_price) = '' OR
+        currency IS NULL
+      )
+  ) THEN RAISE(ABORT, 'confirmed invoice contains incomplete items') END;
+END;
+
+CREATE TRIGGER confirmed_invoice_item_insert_requires_fields
+BEFORE INSERT ON invoice_items
+WHEN EXISTS (
+  SELECT 1 FROM invoices
+  WHERE account_id = NEW.account_id AND id = NEW.invoice_id AND status = 'confirmed'
+)
+AND (
+  NEW.raw_product_name IS NULL OR trim(NEW.raw_product_name) = '' OR
+  NEW.quantity IS NULL OR trim(NEW.quantity) = '' OR
+  NEW.unit_price IS NULL OR trim(NEW.unit_price) = '' OR
+  NEW.currency IS NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'confirmed invoice item requires business fields');
+END;
+
+CREATE TRIGGER confirmed_invoice_item_update_requires_fields
+BEFORE UPDATE ON invoice_items
+WHEN EXISTS (
+  SELECT 1 FROM invoices
+  WHERE account_id = NEW.account_id AND id = NEW.invoice_id AND status = 'confirmed'
+)
+AND (
+  NEW.raw_product_name IS NULL OR trim(NEW.raw_product_name) = '' OR
+  NEW.quantity IS NULL OR trim(NEW.quantity) = '' OR
+  NEW.unit_price IS NULL OR trim(NEW.unit_price) = '' OR
+  NEW.currency IS NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'confirmed invoice item requires business fields');
+END;
 
 CREATE TABLE currency_rates (
   id TEXT PRIMARY KEY,

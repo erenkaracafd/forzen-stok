@@ -10,6 +10,8 @@ Mobile-first purchase-memory foundation for quickly finding products, suppliers,
 - **Shared code:** npm workspaces for contracts, domain ports, and persistence
 - **Quality:** Vitest, ESLint, TypeScript, tsup
 
+The end-user interface is Turkish. User-visible copy is centralized under `apps/mobile/src/i18n`, with `tr-TR` as the formatting and search locale. Code identifiers and technical contracts remain English.
+
 SQLite is the Phase 1 runtime database. The schema uses UUIDs, portable value representations, explicit foreign keys, and account-scoped uniqueness. Persistence is hidden behind domain repositories so a production PostgreSQL adapter can be added without changing API or UI contracts.
 
 ## Repository layout
@@ -56,5 +58,6 @@ npm run build
 npm run check
 ```
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for current architecture and [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the phase boundary.
+GitHub Actions runs `npm ci` and `npm run check` for every push and pull request targeting `main`.
 
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for current architecture and [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the phase boundary.

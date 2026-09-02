@@ -57,4 +57,41 @@ describe('account-scoped repositories', () => {
       'CROSS-1', 'Invalid mapping', new Date().toISOString(), new Date().toISOString()
     )).toThrow();
   });
+
+  it('persists incomplete review rows but rejects incomplete confirmation', () => {
+    const suppliers = new SqliteSupplierRepository(database);
+    const supplier = suppliers.create(ACCOUNT_A, { name: 'Review Supplier' });
+    const now = new Date().toISOString();
+    const invoiceId = '30000000-0000-4000-8000-000000000001';
+    const itemId = '30000000-0000-4000-8000-000000000002';
+
+    database.connection.prepare(`
+      INSERT INTO invoices(id, account_id, supplier_id, status, created_at, updated_at)
+      VALUES (?, ?, ?, 'needs_review', ?, ?)
+    `).run(invoiceId, ACCOUNT_A, supplier.id, now, now);
+    database.connection.prepare(`
+      INSERT INTO invoice_items(id, account_id, invoice_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(itemId, ACCOUNT_A, invoiceId, now, now);
+
+    const reviewRow = database.connection.prepare(
+      'SELECT raw_product_name, quantity, unit_price, currency FROM invoice_items WHERE id = ?'
+    ).get(itemId);
+    expect(reviewRow).toEqual({ raw_product_name: null, quantity: null, unit_price: null, currency: null });
+    expect(() => database.connection.prepare(
+      "UPDATE invoices SET status = 'confirmed' WHERE account_id = ? AND id = ?"
+    ).run(ACCOUNT_A, invoiceId)).toThrow(/incomplete/);
+
+    database.connection.prepare(`
+      UPDATE invoice_items
+      SET raw_product_name = 'Brake Pad', quantity = '2', unit_price = '8.50', currency = 'EUR'
+      WHERE account_id = ? AND id = ?
+    `).run(ACCOUNT_A, itemId);
+    expect(() => database.connection.prepare(
+      "UPDATE invoices SET status = 'confirmed' WHERE account_id = ? AND id = ?"
+    ).run(ACCOUNT_A, invoiceId)).not.toThrow();
+    expect(() => database.connection.prepare(
+      'UPDATE invoice_items SET quantity = NULL WHERE account_id = ? AND id = ?'
+    ).run(ACCOUNT_A, itemId)).toThrow(/requires business fields/);
+  });
 });

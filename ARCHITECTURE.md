@@ -37,7 +37,13 @@ Money, quantities, and exchange rates are stored as decimal strings rather than 
 
 ### Shared schema validation
 
-Zod contracts validate API inputs and persistence outputs. Parser output will use a separate normalized schema in Phase 4 and must pass deterministic validation before reaching review.
+Zod contracts validate API inputs and persistence outputs. `invoiceItemReviewSchema` represents untrusted extracted/review data and permits null for parser fields that were not found. `confirmableInvoiceItemSchema` is the strict trust-boundary shape and requires a product name, positive quantity, non-negative unit price, and supported currency. Parser output will use the normalized review schema in Phase 4 and must pass deterministic validation before confirmation.
+
+### Extracted review data versus confirmed business data
+
+`invoice_items` first stores faithful parser output for the editable review workflow. `raw_product_name`, `quantity`, `unit_price`, and `currency` are nullable because absence is meaningful parser output; the application must never replace missing values with `0`, an empty string, or a synthetic currency.
+
+An invoice changing to `confirmed` is a trust boundary, not another parser state. The future confirmation service must validate every line with `confirmableInvoiceItemSchema` before performing the confirmation transaction. Database triggers provide defense in depth: they reject confirmation with no lines or incomplete required fields, and reject later writes that would make a confirmed line incomplete. Phase 3 will add the transactional service that creates and maintains derived purchase history.
 
 ## Domain schema
 
@@ -50,7 +56,7 @@ Every business table is either directly scoped by `account_id` or belongs to an 
 | `canonical_products` | Internal product identity, primary code, aliases, archive/version metadata. |
 | `supplier_products` | Maps a supplier's code/name to an optional canonical product. Unique per account, supplier, and code. |
 | `invoices` | PDF reference/hash, supplier, status, parser metadata, confidence and warnings. Hash and reliable invoice identities have duplicate constraints. |
-| `invoice_items` | Faithful raw and normalized price fields, discounts/VAT metadata, historical rate/TRY value, confidence and warnings. |
+| `invoice_items` | Faithful, possibly incomplete extracted/review fields plus discounts/VAT metadata, historical rate/TRY value, confidence and warnings. Confirmation guards require business fields before the parent invoice can be confirmed. |
 | `currency_rates` | Dated base/quote rate with source and retrieval time. |
 | `stock_movements` | Independent movement ledger. Purchase, sale, manual, and correction types are modeled without claiming stock accuracy. |
 | `sync_operations` | Server idempotency ledger keyed by account, client, and idempotency key. |
@@ -73,6 +79,8 @@ The mobile database already defines:
 
 The mobile search shell populates its local cache after successful reads and falls back to cached search when the API is unavailable.
 
+Opening the device database and creating its schema are protected by one shared initialization gate. Every cache/search operation awaits that gate, concurrent callers share the same in-flight initialization, and a failed attempt can be retried. The UI remains in a short Turkish initialization state until the local schema is ready, so immediate interaction cannot race table creation.
+
 The Phase 5 protocol will use this flow:
 
 1. The client creates a UUID and commits its local entity plus outbox operation in one device transaction.
@@ -86,9 +94,8 @@ Only the interfaces and local/server persistence foundations exist today. Retry 
 
 ## PDF processing boundary
 
-No parser is implemented in Phase 1. The later backend module will select supplier-specific versioned parsers before a generic fallback. All implementations will return one normalized contract and validation warnings. Results enter `needs_review`; permanent purchase history is created only by an explicit confirmation transaction.
+No parser is implemented in Phase 1. The later backend module will select supplier-specific versioned parsers before a generic fallback. All implementations will return one normalized review contract and validation warnings. Missing values remain null and visible for correction. Results enter `needs_review`; permanent purchase history is created only after strict confirmation validation and an explicit confirmation transaction.
 
 ## Transaction and deletion policy
 
 Migrations run inside immediate transactions. Phase 3 invoice confirmation/editing will use one database transaction for invoice items, derived purchase history, and stock movements. Important financial entities will be archived, not physically deleted by default.
-
