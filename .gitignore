@@ -21,3 +21,4 @@ web-build/
 Thumbs.db
 apps/mobile/.expo/
 apps/mobile/dist/
+data/

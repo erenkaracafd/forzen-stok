@@ -15,7 +15,7 @@
     "dev": "npm run build:packages && concurrently -n api,mobile -c cyan,green \"npm:dev:api\" \"npm:dev:mobile\"",
     "dev:api": "npm run dev --workspace @peder/api",
     "dev:mobile": "npm run dev --workspace @peder/mobile",
-    "build:packages": "npm run build --workspace @peder/contracts && npm run build --workspace @peder/domain && npm run build --workspace @peder/database",
+    "build:packages": "npm run build --workspace @peder/contracts && npm run build --workspace @peder/domain && npm run build --workspace @peder/parser && npm run build --workspace @peder/database",
     "build": "npm run build:packages && npm run build --workspace @peder/api",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
