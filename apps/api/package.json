@@ -14,6 +14,7 @@
     "@peder/contracts": "*",
     "@peder/database": "*",
     "@peder/domain": "*",
+    "@peder/parser": "*",
     "fastify": "^5.12.1",
     "zod": "^4.5.4"
   }
